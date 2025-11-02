@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>הזמנות וואטסאפ — רזה</title>
+  <meta name="theme-color" content="#4f46e5"/>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root{color-scheme: light}
+    html,body{height:100%; background:#f9fafb}
+    .container-narrow{max-width:980px; margin-inline:auto}
+    input, textarea, select {
+      -webkit-appearance: none !important;
+      appearance: none !important;
+      background-color: #ffffff !important;
+      color: #0f172a !important;
+      caret-color: #0f172a !important;
+      border-color: #d1d5db !important;
+    }
+    ::placeholder { color: #6b7280 !important; }
+    .hidden{display:none}
+    .active-tab{background:#4f46e5 !important;color:white !important;font-weight:700}
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-900">
+  <div class="container-narrow p-4 sm:p-6">
+    <header class="mb-4 sm:mb-6 flex items-center gap-3">
+      <img src="icons/icon-192.png" alt="לוגו" class="w-10 h-10 rounded-xl"/>
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-bold">הזמנות וואטסאפ — רזה</h1>
+        <p class="text-sm text-gray-600 mt-1">שם מוצר + תמונה; הזמנה עם תאריך, כמויות ותמונות.</p>
+      </div>
+    </header>
+
+    <div id="globalErrorBanner" class="hidden mb-3 p-3 rounded-xl bg-red-100 border border-red-300 text-red-900"></div>
+    <div id="updateBanner" class="hidden mb-3 p-3 rounded-xl bg-yellow-100 border border-yellow-300 text-yellow-900 flex items-center gap-2">
+      <span>יש גרסה חדשה של האפליקציה.</span>
+      <button id="refreshNow" class="bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-1 rounded-lg text-sm">עדכן עכשיו</button>
+    </div>
+
+    <div id="tabs" class="flex gap-2 mb-4">
+      <button data-tab="Products" class="px-3 py-2 rounded-xl bg-white shadow text-sm font-semibold active-tab">מוצרים</button>
+      <button data-tab="Order" class="px-3 py-2 rounded-xl bg-white shadow text-sm">הזמנה</button>
+      <button data-tab="History" class="px-3 py-2 rounded-xl bg-white shadow text-sm">היסטוריה</button>
+      <span class="ml-auto text-xs text-gray-500 self-center">PWA • LocalStorage • v14.2</span>
+    </div>
+
+    <!-- PRODUCTS -->
+    <section id="panel-Products" class="panel bg-white rounded-2xl shadow p-4 sm:p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-xl font-semibold">ניהול מוצרים</h2>
+        <div class="flex gap-2">
+          <button id="exportData" class="bg-white border px-3 py-2 rounded-xl text-sm">ייצוא נתונים</button>
+          <label for="importFile" class="bg-white border px-3 py-2 rounded-xl text-sm cursor-pointer">ייבוא נתונים</label>
+          <input id="importFile" type="file" accept=".json,application/json" class="hidden" />
+        </div>
+      </div>
+
+      <form id="productForm" class="grid sm:grid-cols-3 gap-3">
+        <div class="sm:col-span-2">
+          <label class="block text-sm mb-1" for="pname">שם מוצר *</label>
+          <input id="pname" class="w-full border rounded-xl px-3 py-2" required placeholder="לדוגמה: מים 6×1.5L" />
+        </div>
+        <div>
+          <label class="block text-sm mb-1" for="pimage">תמונה (אופציונלי)</label>
+          <input id="pimage" type="file" accept="image/*" class="w-full border rounded-xl px-3 py-2 bg-white"/>
+        </div>
+        <div class="sm:col-span-1 flex items-end gap-2">
+          <button class="addProductBtn bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl font-semibold" type="submit">הוסף מוצר</button>
+          <button id="clearProducts" class="text-red-600 px-3 py-2 rounded-xl hover:bg-red-50" type="button">נקה הכל</button>
+        </div>
+      </form>
+
+      <hr class="my-4" />
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-semibold">רשימת מוצרים</h3>
+          <div class="text-sm text-gray-500"><span id="productsCount">0</span> מוצרים</div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-sm">
+            <thead>
+              <tr class="text-right text-gray-600">
+                <th class="py-2">#</th>
+                <th class="py-2">שם</th>
+                <th class="py-2">תמונה</th>
+                <th class="py-2">פעולות</th>
+              </tr>
+            </thead>
+            <tbody id="productsTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ORDER -->
+    <section id="panel-Order" class="panel hidden bg-white rounded-2xl shadow p-4 sm:p-6">
+      <h2 class="text-xl font-semibold mb-4">הזמנה</h2>
+      <div class="grid sm:grid-cols-3 gap-3 mb-4">
+        <div>
+          <label class="block text-sm mb-1" for="orderDate">תאריך</label>
+          <input id="orderDate" type="date" class="w-full border rounded-xl px-3 py-2" />
+        </div>
+      </div>
+
+      <div class="mb-2 text-sm text-gray-600">כתוב כמות ליד כל מוצר שרוצים לכלול.</div>
+
+      <div class="mt-3">
+        <label class="block text-sm mb-1" for="orderImages">תמונות להזמנה (אופציונלי)</label>
+        <input id="orderImages" type="file" accept="image/*" multiple class="w-full border rounded-xl px-3 py-2 bg-white"/>
+        <div id="imagesPreview" class="mt-3 grid grid-cols-3 sm:grid-cols-6 gap-2"></div>
+      </div>
+
+      <div class="overflow-x-auto mt-4">
+        <table class="min-w-full text-sm">
+          <thead>
+            <tr class="text-right text-gray-600">
+              <th class="py-2">#</th>
+              <th class="py-2">מוצר</th>
+              <th class="py-2">כמות</th>
+            </tr>
+          </thead>
+          <tbody id="orderBody"></tbody>
+        </table>
+      </div>
+
+      <div class="mt-4 flex flex-wrap gap-2">
+        <button id="shareAll" class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-xl font-semibold">שלח הכל (תמונות ואז טקסט)</button>
+        <button id="makeWhatsApp" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl font-semibold">צור הודעת וואטסאפ</button>
+        <button id="copyText" class="bg-gray-800 hover:bg-gray-900 text-white px-4 py-2 rounded-xl font-semibold">העתק טקסט</button>
+        <button id="saveOrder" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl font-semibold">שמור הזמנה</button>
+        <button id="resetOrder" class="text-red-600 px-3 py-2 rounded-xl hover:bg-red-50">איפוס</button>
+      </div>
+
+      <textarea id="preview" class="w-full border rounded-xl p-3 mt-3 text-sm h-40" placeholder="תצוגה מקדימה של הטקסט" readonly></textarea>
+    </section>
+
+    <!-- HISTORY -->
+    <section id="panel-History" class="panel hidden bg-white rounded-2xl shadow p-4 sm:p-6">
+      <h2 class="text-xl font-semibold mb-4">היסטוריה</h2>
+      <div id="historyList" class="space-y-3"></div>
+    </section>
+
+    <footer class="text-center text-xs text-gray-500 mt-8">PWA. v14.2.</footer>
+  </div>
+
+  <script>
+  (function(){
+    // Error banner
+    window.addEventListener('error', (e) => {
+      const el = document.getElementById('globalErrorBanner');
+      if(!el) return;
+      el.textContent = 'שגיאת סקריפט: ' + (e.error && e.error.message ? e.error.message : e.message);
+      el.classList.remove('hidden');
+      console.error(e.error || e.message);
+    });
+
+    // Storage keys
+    const LS_KEYS = { products: 'wa_lean_products_pwa_v141', history: 'wa_lean_history_pwa_v141' };
+    const load = (k, def) => { try{ return JSON.parse(localStorage.getItem(k)) ?? def } catch{ return def } };
+    const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+    let products = load(LS_KEYS.products, []);
+
+    // Tabs
+    function setupTabs(){
+      const panels = {
+        Products: document.getElementById('panel-Products'),
+        Order: document.getElementById('panel-Order'),
+        History: document.getElementById('panel-History')
+      };
+      const tabs = document.getElementById('tabs');
+      tabs.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-tab]');
+        if(!btn) return;
+        const name = btn.getAttribute('data-tab');
+        Object.values(panels).forEach(p => p.classList.add('hidden'));
+        document.querySelectorAll('#tabs [data-tab]').forEach(b => b.classList.remove('active-tab'));
+        panels[name].classList.remove('hidden');
+        btn.classList.add('active-tab');
+        if(name === 'History') renderHistory();
+      });
+    }
+
+    // Helpers
+    function escapeHtml(s){
+      return String(s).replace(/[&<>"']/g, function(m){
+        const map = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;', "'":'&#39;'};
+        return map[m];
+      });
+    }
+    function fmtDate(d){
+      try{ const [y,m,da] = d.split('-'); return `${da}.${m}.${y}`; }catch{ return d }
+    }
+
+    // Products UI
+    const productsTable = () => document.getElementById('productsTable');
+    const productsCount = () => document.getElementById('productsCount');
+    function renderProducts(){
+      const table = productsTable();
+      table.innerHTML = '';
+      if(products.length === 0){
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td class="py-3 text-gray-500" colspan="4">אין מוצרים עדיין. הוסף למעלה.</td>';
+        table.appendChild(tr);
+      } else {
+        products.forEach((p, idx) => {
+          const tr = document.createElement('tr');
+          tr.className = 'border-t';
+          tr.innerHTML = `
+            <td class="py-2 pr-2 text-gray-500">${idx+1}</td>
+            <td class="py-2">${escapeHtml(p.name)}</td>
+            <td class="py-2">${p.img ? `<img src="${p.img}" class="w-12 h-12 object-cover rounded-lg border"/>` : `<span class="text-xs text-gray-400">אין</span>`}</td>
+            <td class="py-2">
+              <button class="text-indigo-600 hover:underline mr-2" data-edit="${p.id}">ערוך</button>
+              <button class="text-red-600 hover:underline" data-del="${p.id}">מחק</button>
+            </td>`;
+          table.appendChild(tr);
+        });
+      }
+      productsCount().textContent = products.length;
+      attachProductActions();
+      renderOrderTable();
+      buildPreviewText();
+    }
+
+    function attachProductActions(){
+      const table = productsTable();
+      table.querySelectorAll('[data-del]').forEach(btn => btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-del');
+        if(confirm('למחוק מוצר זה?')){
+          products = products.filter(p => p.id !== id);
+          save(LS_KEYS.products, products);
+          renderProducts();
+        }
+      }));
+      table.querySelectorAll('[data-edit]').forEach(btn => btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-edit');
+        const p = products.find(x => x.id === id);
+        if(!p) return;
+        document.getElementById('pname').value = p.name;
+        const addBtn = document.querySelector('.addProductBtn');
+        addBtn.textContent = 'עדכן מוצר';
+        document.getElementById('productForm').onsubmit = (e) => {
+          e.preventDefault();
+          p.name = document.getElementById('pname').value.trim();
+          const file = document.getElementById('pimage').files[0];
+          function done(){
+            save(LS_KEYS.products, products);
+            document.getElementById('productForm').reset();
+            addBtn.textContent = 'הוסף מוצר';
+            document.getElementById('productForm').onsubmit = onAddProduct; document.querySelector('.addProductBtn').disabled = false;
+            renderProducts();
+          }
+          if(file){
+            const r = new FileReader();
+            r.onload = () => { p.img = r.result; done(); };
+            r.onerror = () => { done(); };
+            r.readAsDataURL(file);
+          } else {
+            done();
+          }
+        };
+      }));
+    }
+
+    function onAddProduct(e){
+      e.preventDefault();
+      const name = document.getElementById('pname').value.trim();
+      if(!name) return alert('שם מוצר חובה');
+      const file = document.getElementById('pimage').files[0];
+      function addNow(imgData){
+        const p = {
+          id: (crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now())+Math.random().toString(16).slice(2),
+          name,
+          img: imgData || null
+        };
+        products.push(p);
+        save(LS_KEYS.products, products);
+        document.getElementById('productForm').reset();
+        renderProducts();
+      }
+      if(file){
+        const r = new FileReader();
+        r.onload = () => addNow(r.result);
+        r.onerror = () => addNow(null);
+        r.readAsDataURL(file);
+      } else {
+        addNow(null);
+      }
+    }
+    document.getElementById('productForm').onsubmit = onAddProduct; document.querySelector('.addProductBtn').disabled = false;
+    document.getElementById('clearProducts').addEventListener('click', () => {
+      if(confirm('לאפס את כל המוצרים?')){
+        products = [];
+        save(LS_KEYS.products, products);
+        renderProducts();
+      }
+    });
+
+    // Import/Export
+    function exportData(){
+      const payload = {
+        $schema: "wa-order-pwa.v1",
+        exportedAt: new Date().toISOString(),
+        products,
+        history: load(LS_KEYS.history, [])
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {type: "application/json"});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `wa-order-backup-${new Date().toISOString().slice(0,10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url), 500);
+    }
+    function importDataFromFile(file){
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try{
+          const data = JSON.parse(e.target.result);
+          if(!data || !Array.isArray(data.products)) throw new Error('קובץ לא תקין');
+          if(!confirm('ייבוא יחליף את הנתונים הנוכחיים (מוצרים + היסטוריה). להמשיך?')) return;
+          products = data.products.map(p => ({
+            id: p.id || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+Math.random().toString(16).slice(2)),
+            name: String(p.name||'').trim(),
+            img: p.img || null
+          })).filter(p => p.name);
+          save(LS_KEYS.products, products);
+          const history = Array.isArray(data.history) ? data.history : [];
+          save(LS_KEYS.history, history);
+          renderProducts();
+          renderOrderTable();
+          buildPreviewText();
+          alert('ייבוא הסתיים בהצלחה');
+        }catch(err){
+          alert('נכשל בייבוא: ' + ((err && err.message) || err));
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+    document.getElementById('exportData').addEventListener('click', exportData);
+    document.getElementById('importFile').addEventListener('change', (e) => {
+      const f = e.target.files && e.target.files[0];
+      if(f) importDataFromFile(f);
+      e.target.value = '';
+    });
+
+    // Order
+    const orderBody = () => document.getElementById('orderBody');
+    const orderDateEl = () => document.getElementById('orderDate');
+    const previewEl = () => document.getElementById('preview');
+
+    function renderOrderTable(){
+      const tbody = orderBody();
+      tbody.innerHTML = '';
+      if(products.length === 0){
+        tbody.innerHTML = '<tr><td class="py-3 text-gray-500" colspan="3">אין מוצרים — עבור ללשונית מוצרים והוסף.</td></tr>';
+        return;
+      }
+      products.forEach((p, idx) => {
+        const tr = document.createElement('tr');
+        tr.className = 'border-t';
+        tr.innerHTML = `
+          <td class="py-2 pr-2 text-gray-500">${idx+1}</td>
+          <td class="py-2">${escapeHtml(p.name)}</td>
+          <td class="py-2">
+            <select class="w-28 border rounded-xl px-2 py-1 qty-select" data-pid="${p.id}"></select>
+          </td>`;
+        tbody.appendChild(tr);
+      });
+      tbody.querySelectorAll('.qty-select').forEach(sel => {
+        sel.innerHTML = Array.from({length: 21}, (_,i)=>`<option value="${i}">${i}</option>`).join('');
+        sel.addEventListener('change', buildPreviewText);
+      });
+    }
+
+    function buildPreviewText(){
+      const date = orderDateEl().value || new Date().toISOString().slice(0,10);
+      const items = [];
+      let idx = 1;
+      orderBody().querySelectorAll('.qty-select').forEach(inp => {
+        const qty = Number(inp.value);
+        if(qty && qty > 0){
+          const p = products.find(x => x.id === inp.getAttribute('data-pid'));
+          if(p){
+            items.push(`${idx}. ${p.name} — כמות: ${qty}`);
+            idx++;
+          }
+        }
+      });
+      if(items.length === 0){
+        previewEl().value = '';
+        return;
+      }
+      const lines = [];
+      lines.push(`שלום,\nמצורפת הזמנה לתאריך ${fmtDate(date)}:`);
+      lines.push('\n' + items.join('\n'));
+      lines.push('\nתודה!');
+      previewEl().value = lines.join('\n');
+    }
+
+    // Manual order images (tap to remove)
+    let orderImages = [];
+    const orderImagesInput = () => document.getElementById('orderImages');
+    const imagesPreview = () => document.getElementById('imagesPreview');
+
+    function renderImagePreviews(){
+      const wrap = imagesPreview();
+      wrap.innerHTML = '';
+      if(orderImages.length === 0) return;
+      orderImages.forEach((file, i) => {
+        const url = URL.createObjectURL(file);
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = 'img'+i;
+        img.className = 'w-full h-20 object-cover rounded-lg border cursor-pointer';
+        img.addEventListener('click', () => {
+          orderImages.splice(i,1);
+          renderImagePreviews();
+        });
+        wrap.appendChild(img);
+      });
+    }
+    orderImagesInput().addEventListener('change', (e) => {
+      const files = Array.from(e.target.files || []);
+      if(files.length){
+        orderImages = files;
+        renderImagePreviews();
+      }
+    });
+
+    // Helpers for images
+    function dataURLtoFile(src, idx){
+      const arr = src.split(',');
+      const mime = (arr[0].match(/:(.*?);/)||[])[1] || 'image/png';
+      const bstr = atob(arr[1]); let n = bstr.length; const u8 = new Uint8Array(n);
+      while(n--) u8[n] = bstr.charCodeAt(n);
+      return new File([u8], `prod_${idx}.png`, {type: mime});
+    }
+    async function filesToDataURLs(files){
+      const readers = files.map(f => new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = reject;
+        r.readAsDataURL(f);
+      }));
+      return Promise.all(readers);
+    }
+
+    function openWhatsAppTextOnly(){
+      if(!previewEl().value){
+        alert('אין שורות בהזמנה.');
+        return;
+      }
+      const href = 'https://wa.me/?text=' + encodeURIComponent(previewEl().value);
+      window.open(href, '_blank');
+    }
+
+    async function shareAll(){
+      buildPreviewText();
+      if(!previewEl().value){
+        alert('אין שורות בהזמנה.');
+        return;
+      }
+      try{
+        // Collect selected product images (by qty>0)
+        const selectedIds = new Set();
+        orderBody().querySelectorAll('.qty-select').forEach(inp => {
+          const qty = Number(inp.value);
+          if(qty && qty>0) selectedIds.add(inp.getAttribute('data-pid'));
+        });
+        const productFiles = products.filter(p => selectedIds.has(p.id) && p.img).map((p, i)=> dataURLtoFile(p.img, i));
+        const files = [...productFiles, ...orderImages];
+        if(files.length){
+          if (navigator.canShare && navigator.canShare({ files })) {
+            await navigator.share({ files });
+            openWhatsAppTextOnly();
+            return;
+          } else {
+            alert('המכשיר לא תומך בשיתוף קבצים ישירות. אשלח טקסט, תצרף תמונות ידנית.');
+            openWhatsAppTextOnly();
+            return;
+          }
+        } else {
+          openWhatsAppTextOnly();
+          return;
+        }
+      }catch(e){
+        const go = confirm('השיתוף של התמונות בוטל. לפתוח בכל זאת את הטקסט לוואטסאפ?');
+        if(go) openWhatsAppTextOnly();
+      }
+    }
+
+    document.getElementById('shareAll').addEventListener('click', shareAll);
+    document.getElementById('makeWhatsApp').addEventListener('click', () => {
+      buildPreviewText();
+      if(!previewEl().value) return alert('לא נבחרו כמויות.');
+      openWhatsAppTextOnly();
+    });
+    document.getElementById('copyText').addEventListener('click', async () => {
+      if(!previewEl().value) return alert('אין מה להעתיק');
+      await navigator.clipboard.writeText(previewEl().value);
+      alert('הועתק');
+    });
+    document.getElementById('resetOrder').addEventListener('click', () => {
+      orderBody().querySelectorAll('.qty-select').forEach(i => i.value = '0');
+      orderImages = [];
+      renderImagePreviews();
+      buildPreviewText();
+    });
+
+    // Save to history (merge product images + manual images, dedupe)
+    document.getElementById('saveOrder').addEventListener('click', async () => {
+      try{
+        const rows = [];
+        orderBody().querySelectorAll('.qty-select').forEach(inp => {
+          const qty = Number(inp.value);
+          if(qty && qty>0){
+            const p = products.find(x => x.id === inp.getAttribute('data-pid'));
+            rows.push({ id: p.id, name: p.name, qty });
+          }
+        });
+        if(rows.length===0) return alert('אין שורות להזמנה');
+
+        const selectedIds = new Set(rows.map(r => r.id));
+        const productImgs = products.filter(p => selectedIds.has(p.id) && p.img).map(p => p.img);
+        const manualData = await filesToDataURLs(orderImages);
+        const imagesData = Array.from(new Set([...productImgs, ...manualData]));
+
+        const history = load(LS_KEYS.history, []);
+        const payload = {
+          id: (crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now())+Math.random().toString(16).slice(2),
+          createdAt: new Date().toISOString(),
+          date: document.getElementById('orderDate').value || new Date().toISOString().slice(0,10),
+          rows,
+          images: imagesData
+        };
+        history.unshift(payload);
+        save(LS_KEYS.history, history);
+        alert('נשמר בהיסטוריה');
+        renderHistory();
+      }catch(err){
+        alert('שמירה נכשלה: ' + ((err && err.message) || err));
+        console.error(err);
+      }
+    });
+
+    // History
+    function restoreImagesFromData(h){
+      return (h.images||[]).map((src, i) => {
+        const arr = src.split(',');
+        const mime = (arr[0].match(/:(.*?);/)||[])[1] || 'image/png';
+        const bstr = atob(arr[1]);
+        let n = bstr.length;
+        const u8arr = new Uint8Array(n);
+        while(n--) u8arr[n] = bstr.charCodeAt(n);
+        return new File([u8arr], `image_${i}.png`, {type: mime});
+      });
+    }
+
+    const historyList = () => document.getElementById('historyList');
+    function renderHistory(){
+      const history = load(LS_KEYS.history, []);
+      const list = historyList();
+      list.innerHTML = '';
+      if(history.length===0){
+        list.innerHTML = '<div class="text-gray-500">אין עדיין היסטוריה.</div>';
+        return;
+      }
+      history.forEach(h => {
+        const div = document.createElement('div');
+        div.className = 'border rounded-2xl p-3 sm:p-4 flex flex-col gap-2';
+        const title = `תאריך: ${fmtDate(h.date)} • ${h.rows.length} שורות`;
+        const items = h.rows.map((r,i)=> `${i+1}. ${r.name} — כמות: ${r.qty}`).join('<br/>');
+        const thumbs = (h.images && h.images.length) ? h.images.map((src,i)=> `<img src="${src}" class="w-16 h-16 object-cover rounded-lg border" alt="img${i}"/>`).join("") : "";
+        div.innerHTML = `
+          <div class="flex items-center gap-2">
+            <div class="font-semibold">${title}</div>
+            <div class="text-xs text-gray-500 ml-auto">נוצר: ${new Date(h.createdAt).toLocaleString('he-IL')}</div>
+          </div>
+          <div class="text-sm text-gray-700">${items}</div>
+          <div class="mt-2 flex flex-wrap gap-2">${thumbs}</div>
+          <div class="flex flex-wrap gap-2">
+            <button class="bg-white border px-3 py-1.5 rounded-xl" data-open>פתח</button>
+            <button class="bg-white border px-3 py-1.5 rounded-xl" data-dup>שכפל להזמנה</button>
+            <button class="text-red-600 px-3 py-1.5 rounded-xl hover:bg-red-50" data-del>מחק</button>
+          </div>`;
+        div.querySelector('[data-open]').addEventListener('click', () => openHistory(h.id));
+        div.querySelector('[data-dup]').addEventListener('click', () => duplicateHistory(h.id));
+        div.querySelector('[data-del]').addEventListener('click', () => deleteHistory(h.id));
+        list.appendChild(div);
+      });
+    }
+
+    function openHistory(id){
+      const history = load(LS_KEYS.history, []);
+      const h = history.find(x => x.id===id);
+      if(!h) return;
+      document.querySelector('#tabs [data-tab="Order"]').click();
+      document.getElementById('orderDate').value = h.date || new Date().toISOString().slice(0,10);
+      renderOrderTable();
+      const map = new Map(h.rows.map(r=>[r.id, r.qty]));
+      orderBody().querySelectorAll('.qty-select').forEach(inp => {
+        const q = map.get(inp.getAttribute('data-pid'));
+        inp.value = (q!=null)? String(q) : '0';
+      });
+      const files = restoreImagesFromData(h);
+      window.orderImages = files;
+      const wrap = document.getElementById('imagesPreview');
+      wrap.innerHTML='';
+      files.forEach((f,i)=>{ const url=URL.createObjectURL(f); const img=document.createElement('img'); img.src=url; img.className='w-full h-20 object-cover rounded-lg border'; wrap.appendChild(img); });
+      buildPreviewText();
+    }
+    function duplicateHistory(id){
+      const history = load(LS_KEYS.history, []);
+      const h = history.find(x => x.id===id);
+      if(!h) return;
+      document.querySelector('#tabs [data-tab="Order"]').click();
+      document.getElementById('orderDate').value = h.date || new Date().toISOString().slice(0,10);
+      renderOrderTable();
+      const map = new Map(h.rows.map(r=>[r.id, r.qty]));
+      orderBody().querySelectorAll('.qty-select').forEach(inp => {
+        const q = map.get(inp.getAttribute('data-pid'));
+        inp.value = (q!=null)? String(q) : '0';
+      });
+      const files = restoreImagesFromData(h);
+      window.orderImages = files;
+      const wrap = document.getElementById('imagesPreview');
+      wrap.innerHTML='';
+      files.forEach((f,i)=>{ const url=URL.createObjectURL(f); const img=document.createElement('img'); img.src=url; img.className='w-full h-20 object-cover rounded-lg border'; wrap.appendChild(img); });
+      buildPreviewText();
+      alert('שוכפל להזמנה — ניתן לערוך ולשלוח');
+    }
+    function deleteHistory(id){
+      if(!confirm('למחוק הזמנה זו?')) return;
+      const history = load(LS_KEYS.history, []);
+      save(LS_KEYS.history, history.filter(x => x.id!==id));
+      renderHistory();
+    }
+
+    // Init
+    // Smoke test: verify tabs + form are wired
+    setTimeout(() => {
+      try{
+        const tabsEl = document.getElementById('tabs');
+        const pf = document.getElementById('productForm');
+        if(!tabsEl || !pf) throw new Error('DOM not ready');
+        const btnOrder = tabsEl.querySelector('[data-tab="Order"]');
+        const btnProducts = tabsEl.querySelector('[data-tab="Products"]');
+        if(!btnOrder || !btnProducts) throw new Error('Tabs buttons missing');
+        // toggle forth and back to ensure classes switch without throwing
+        btnOrder.click(); btnProducts.click();
+      }catch(e){
+        const el = document.getElementById('globalErrorBanner');
+        if(el){ el.textContent = 'בדיקת חיבור טאבים נכשלה: ' + e.message; el.classList.remove('hidden'); }
+        console.error(e);
+      }
+    }, 50);
+
+    function init(){
+      setupTabs();
+      try{ document.getElementById('orderDate').valueAsDate = new Date(); }catch{}
+      renderProducts();
+      renderOrderTable();
+      buildPreviewText();
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').then((reg) => {
+          try { reg.update(); } catch {}
+          reg.addEventListener('updatefound', () => {
+            const newWorker = reg.installing;
+            if (!newWorker) return;
+            newWorker.addEventListener('statechange', () => {
+              if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                const banner = document.getElementById('updateBanner');
+                banner.classList.remove('hidden');
+                document.getElementById('refreshNow').onclick = () => {
+                  if (reg.waiting) reg.waiting.postMessage({type:'SKIP_WAITING'});
+                };
+                navigator.serviceWorker.addEventListener('controllerchange', () => {
+                  window.location.reload();
+                });
+              }
+            });
+          });
+        });
+      }
+    }
+    if(document.readyState === 'loading'){ document.addEventListener('DOMContentLoaded', init); } else { init(); }
+  })();
+  </script>
+</body>
+</html>
